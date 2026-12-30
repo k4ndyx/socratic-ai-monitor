@@ -4,6 +4,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 URL = "https://socraticaihocvan.io.vn/"
+KEYWORDS = ["Socratic AI Tutor", "Gia sư gợi mở", "Trò chuyện"]
 
 print("Thoi gian:", datetime.now(
     ZoneInfo("Asia/Ho_Chi_Minh")
@@ -13,66 +14,56 @@ print("URL:", URL)
 
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=True)
+    success = False
 
-    for attempt in range(1, 4):
+    for attempt in range(1, 3):
         page = browser.new_page()
 
         try:
             response = page.goto(
                 URL,
                 wait_until="domcontentloaded",
-                timeout=120000
+                timeout=60000
             )
 
-            page.wait_for_timeout(15000)
-
-            status = response.status if response else None
-            title = page.title()
-            final_url = page.url
-
             print("\nLAN:", attempt)
-            print("HTTP:", status)
-            print("URL CUOI:", final_url)
-            print("TITLE:", title)
+            print("HTTP:", response.status if response else None)
+            print("TITLE:", page.title())
 
-            frames = page.frames
-            print("SO FRAME:", len(frames))
+            for second in range(20):
+                for frame in page.frames:
+                    try:
+                        text = frame.locator("body").inner_text(
+                            timeout=2000
+                        )
 
-            all_text = ""
+                        if all(k in text for k in KEYWORDS):
+                            print("FRAME:", frame.url)
+                            print("NOI DUNG:", text[:500])
+                            print("KET LUAN: WEBSITE HOAT DONG")
+                            success = True
+                            break
 
-            for i, frame in enumerate(frames):
-                try:
-                    text = frame.locator("body").inner_text(
-                        timeout=15000
-                    ).strip()
+                    except Exception:
+                        pass
 
-                    print("FRAME", i, "URL:", frame.url)
-                    print("FRAME", i, "DO DAI:", len(text))
-                    print("FRAME", i, "NOI DUNG:", text[:500])
+                if success:
+                    break
 
-                    all_text += text.lower() + " "
+                page.wait_for_timeout(1000)
 
-                except Exception as e:
-                    print("FRAME", i, "LOI:", str(e)[:300])
-
-            if status and status >= 400:
-                print("KET LUAN: LOI HTTP")
-                continue
-
-            if (
-                "socratic" in all_text
-                or "trò chuyện" in all_text
-                or "ngữ văn" in all_text
-            ):
-                print("KET LUAN: WEBSITE VA NOI DUNG DA TAI")
+            if success:
                 break
 
-            print("KET LUAN: MAY CHU PHAN HOI NHUNG CHUA DOC DUOC NOI DUNG")
+            print("CHUA NHAN DIEN DUOC GIAO DIEN")
 
         except Exception as e:
-            print("LAN", attempt, "LOI:", str(e)[:1000])
+            print("LOI:", str(e)[:500])
 
         finally:
             page.close()
+
+    if not success:
+        print("KET LUAN: KHONG XAC MINH DUOC WEBSITE")
 
     browser.close()
